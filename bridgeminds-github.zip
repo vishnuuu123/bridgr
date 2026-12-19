@@ -1,0 +1,54 @@
+var TYPES=['Skills','Equipment','Funding','Space','Mentoring'];
+var TOPICS=['electronics','coding','design','energy','health','education','data','farming','sensors','prototyping'];
+var needs=[
+{id:'n1',title:'Someone to review our sensor circuit',who:'Hackathon team, cold storage',type:'Mentoring',tags:['electronics','sensors','prototyping'],note:'One 30-minute call before the demo'},
+{id:'n2',title:'Soldering station for two weekends',who:'EEE first-years',type:'Equipment',tags:['electronics','prototyping'],note:'Can pick up locally'},
+{id:'n3',title:'Web dashboard for village water data',who:'Rural water group',type:'Skills',tags:['coding','data','design'],note:'Simple charts, free tools'},
+{id:'n4',title:'Seed grant for solar charging kiosks',who:'Campus energy club',type:'Funding',tags:['energy','prototyping'],note:'Small amount to start'}];
+var offers=[
+{id:'o1',title:'Retired electronics engineer, free mentoring',who:'R. Menon',type:'Mentoring',tags:['electronics','sensors','prototyping','education'],note:'Evenings, video call'},
+{id:'o2',title:'Spare lab bench with soldering tools',who:'Makerspace collective',type:'Equipment',tags:['electronics','prototyping'],note:'Open Saturdays'},
+{id:'o3',title:'Data analyst volunteering for civic projects',who:'Anita K.',type:'Skills',tags:['data','coding'],note:'Five hours a week'},
+{id:'o4',title:'Front-end developer, pro bono',who:'Dev Circle',type:'Skills',tags:['coding','design'],note:'Can build in two weeks'},
+{id:'o5',title:'Micro-grants for clean energy student work',who:'Green Futures Fund',type:'Funding',tags:['energy','education'],note:'Apply with a one-page plan'},
+{id:'o6',title:'Co-working room with free power and Wi-Fi',who:'Town library',type:'Space',tags:['education','prototyping','coding'],note:'Weekdays after 4 pm'}];
+var kind='need',sel=null,picked={},conn=[],seq=10;
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function tagsHtml(tags,hits){return '<div class="tags">'+tags.map(function(t){return '<span class="tag'+(hits&&hits.indexOf(t)>-1?' hit':'')+'">'+esc(t)+'</span>'}).join('')+'</div>'}
+function score(n,o){var h=o.tags.filter(function(t){return n.tags.indexOf(t)>-1});var s=Math.round(60*h.length/n.tags.length+(o.type===n.type?40:0));return {s:s,hits:h}}
+function renderNeeds(){
+$('needs').innerHTML=needs.map(function(n){return '<button type="button" class="item" data-id="'+n.id+'" aria-pressed="'+(sel===n.id)+'"><h3>'+esc(n.title)+'</h3><div class="meta">'+esc(n.who)+' · needs '+esc(n.type.toLowerCase())+'</div>'+tagsHtml(n.tags)+'</button>'}).join('')}
+function renderMatches(){
+var box=$('matches');
+if(!sel){box.innerHTML='<div class="empty">Matches appear here once you pick a need.</div>';return}
+var n=needs.filter(function(x){return x.id===sel})[0];
+$('mh').textContent='Offers for: '+n.title;
+var r=offers.map(function(o){var m=score(n,o);return {o:o,s:m.s,h:m.hits}}).filter(function(x){return x.s>0}).sort(function(a,b){return b.s-a.s});
+$('ms').textContent=r.length?r.length+' offers, best match first. Highlighted topics are shared.':'';
+if(!r.length){$('ms').textContent='';box.innerHTML='<div class="empty">No offers match yet. Share this need, or check back after new offers are posted.</div>';return}
+box.innerHTML=r.map(function(x){var key=n.id+'|'+x.o.id,done=conn.some(function(c){return c.key===key});
+return '<div class="item"><div class="row"><div><h3>'+esc(x.o.title)+'</h3><div class="meta">'+esc(x.o.who)+' · offers '+esc(x.o.type.toLowerCase())+(x.o.note?' · '+esc(x.o.note):'')+'</div></div><div class="score" aria-label="'+x.s+' percent match">'+x.s+'%</div></div><div class="bar"><i style="width:'+x.s+'%"></i></div>'+tagsHtml(x.o.tags,x.h)+'<button type="button" class="btn" data-key="'+key+'" data-o="'+x.o.id+'"'+(done?' disabled':'')+'>'+(done?'Request sent':'Request connection')+'</button></div>'}).join('')}
+function renderConn(){
+$('conn').innerHTML=conn.length?conn.map(function(c){return '<li>You asked <strong>'+esc(c.who)+'</strong> about “'+esc(c.offer)+'” for “'+esc(c.need)+'”. Request sent.</li>'}).join(''):'<li style="border-color:var(--line);color:var(--mute)">No requests yet. Pick a need, then choose Request connection on a match.</li>'}
+function renderForm(){
+$('ty').innerHTML=TYPES.map(function(t){return '<option>'+t+'</option>'}).join('');
+$('chips').innerHTML=TOPICS.map(function(t){return '<button type="button" class="chipbtn" data-t="'+t+'" aria-pressed="'+!!picked[t]+'">'+t+'</button>'}).join('');
+$('kNeed').setAttribute('aria-pressed',kind==='need');$('kOffer').setAttribute('aria-pressed',kind==='offer');
+$('sub').textContent=kind==='need'?'Post need':'Post offer'}
+$('needs').addEventListener('click',function(e){var b=e.target.closest('button.item');if(!b)return;sel=b.dataset.id;renderNeeds();renderMatches()});
+$('matches').addEventListener('click',function(e){var b=e.target.closest('.btn');if(!b||b.disabled)return;
+var n=needs.filter(function(x){return x.id===sel})[0],o=offers.filter(function(x){return x.id===b.dataset.o})[0];
+conn.push({key:b.dataset.key,who:o.who,offer:o.title,need:n.title});renderMatches();renderConn()});
+$('chips').addEventListener('click',function(e){var b=e.target.closest('.chipbtn');if(!b)return;var t=b.dataset.t;if(picked[t])delete picked[t];else picked[t]=1;b.setAttribute('aria-pressed',!!picked[t])});
+$('kNeed').onclick=function(){kind='need';renderForm()};
+$('kOffer').onclick=function(){kind='offer';renderForm()};
+$('f').addEventListener('submit',function(e){e.preventDefault();
+var t=$('t').value.trim(),w=$('w').value.trim(),tags=Object.keys(picked);
+if(!t||!w){$('err').textContent='Add a title and your name or team.';return}
+if(!tags.length){$('err').textContent='Pick at least one topic so we can match it.';return}
+$('err').textContent='';
+var it={id:'u'+(seq++),title:t,who:w,type:$('ty').value,tags:tags,note:$('n').value.trim()};
+if(kind==='need'){needs.unshift(it);sel=it.id}else{offers.unshift(it)}
+$('f').reset();picked={};renderForm();renderNeeds();renderMatches()});
+renderForm();renderNeeds();renderMatches();renderConn();
